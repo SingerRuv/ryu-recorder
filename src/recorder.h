@@ -8,8 +8,13 @@
 
 #include "capture/screen_capture.h"
 #include "capture/window_capture.h"
+#include "capture/camera_capture.h"
 #include "capture/audio_capture.h"
+#include "encode/compositor.h"
 #include "encode/ffmpeg_writer.h"
+
+#include <memory>
+#include <vector>
 
 // Gestiona una sesion de grabacion completa: captura, codificacion y montaje.
 class Recorder {
@@ -26,6 +31,16 @@ public:
         std::wstring micDevice;
         bool useWindow = false;
         HWND window = nullptr;
+        bool camera = false;
+        std::wstring cameraDevice;
+        float cameraX = 0.72f;
+        float cameraY = 0.70f;
+        float cameraSide = 0.25f;
+        bool overlayWindow = false;
+        HWND overlayHwnd = nullptr;
+        float overlayX = 0.03f;
+        float overlayY = 0.70f;
+        float overlaySide = 0.25f;
         int regionX = 0;
         int regionY = 0;
         int regionW = 0;
@@ -49,13 +64,28 @@ public:
     bool Partial() const { return partial_; }
     bool HadAudio() const { return withAudio_; }
     float AudioPeak() const { return audio_.Peak(); }
+    const std::wstring& OverlayWarning() const { return overlayWarning_; }
     void SetOnEncoderFailed(std::function<void()> handler) { onEncoderFailed_ = std::move(handler); }
     void StopAsync(std::function<void(bool, const std::wstring&)> done);
 
 private:
+    struct Overlay {
+        bool camera = false;
+        float x = 0.0f;
+        float y = 0.0f;
+        float side = 0.25f;
+        CameraCapture cam;
+        WindowCapture window;
+        OverlayFrame frame;
+        std::atomic<bool> run{true};
+        std::thread thread;
+    };
+
     ScreenCapture screen_;
     WindowCapture window_;
     bool useWindow_ = false;
+    std::vector<std::unique_ptr<Overlay>> overlays_;
+    std::wstring overlayWarning_;
     AudioCapture audio_;
     AudioCapture mic_;
     FfmpegWriter writer_;

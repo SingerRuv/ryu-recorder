@@ -36,7 +36,8 @@ grabacion**: puedes usarlo mientras grabas y nunca sale en el video.
 - **Punto de estado**: gris (parado), rojo (grabando), amarillo (pausa).
 - **Grabar / Detener**, **Pausar / Reanudar** y **Elegir region**.
 - **Audio del sistema** y **cursor**: iconos que se resaltan cuando estan activos.
-- **Ajustes** (engranaje) y **abrir carpeta**.
+- **Ajustes** (engranaje), **Modo avanzado** (camara y ventana superpuesta) y
+  abrir carpeta.
 - **Contador** a la derecha; en reposo muestra el estado.
 - Se arrastra desde cualquier punto vacio y recuerda su posicion.
 - Clic derecho sobre el dock: menu con grabar/parar y salir.
@@ -66,6 +67,25 @@ bordes si. Las ventanas minimizadas no emiten imagen.
 Se graba en una **pista de audio separada** de la del sistema, para poder subir
 o bajar la voz al editar. VLC te deja elegir la pista; el reproductor de Windows
 suele usar solo la primera.
+
+### Superposiciones (Modo avanzado)
+
+En el panel, **Modo avanzado...** abre una ventana para sumar hasta dos fuentes
+encima de la principal:
+
+- **Camara**: la webcam (o una camara virtual), con efecto espejo.
+- **Ventana**: otra ventana abierta.
+
+Las dos se pegan como un cuadrado 1:1 recortado al centro. Con **Colocar
+superposiciones** se abre un editor a pantalla completa: arrastra para mover y
+tira de la esquina para el tamano. **Enter** guarda y **Esc** cancela. La
+posicion se recuerda para las siguientes grabaciones.
+
+La composicion se hace en CPU, asi que sube un poco el uso de procesador; a
+30 fps va bien. La ventana superpuesta se queda en el ultimo frame si se
+minimiza o se cierra. El audio de la camara no se usa: el microfono es el del
+apartado anterior. Si la camara esta ocupada o bloqueada por permisos de
+Windows, se graba sin ella y se avisa.
 
 Sobre el audio: se graba lo que suena por el dispositivo elegido (por defecto,
 el predeterminado de Windows). Si tienes cascos y altavoces, o un monitor por
@@ -124,15 +144,19 @@ src/
   capture/
     screen_capture.*          DXGI Desktop Duplication, cursor y region
     window_capture.*          captura de una ventana (Windows.Graphics.Capture)
+    camera_capture.*          camara web (Media Foundation)
     audio_capture.*           WASAPI loopback (sistema) y captura (micro)
     display_info.*            enumerar pantallas con nombre legible
   encode/
     ffmpeg_writer.*           proceso ffmpeg y tuberia de video
+    compositor.*              camara/ventana encima del video
     recovery.*                rescate de grabaciones sin terminar
   ui/
     gfx.*                     superficie con alfa y utilidades GDI+
     bar.*                     dock flotante
     settings_panel.*          panel de pantallas y ajustes
+    source_picker.*           ventana Modo avanzado
+    scene_editor.*            colocar las superposiciones
     settings.*                ajustes persistentes en .ini
     tray.*                    icono de bandeja
     indicator.*               marco de estado excluido de la captura
@@ -142,6 +166,8 @@ src/
 ## Limitaciones conocidas
 
 - Graba un solo monitor a la vez.
+- Como maximo una camara y una ventana superpuesta; no hay escenas ni varias
+  camaras. El audio de la camara no se mezcla.
 - Si se bloquea la sesion (Win+L) o se desconecta la pantalla durante la
   grabacion, la captura se detiene y se avisa.
 - El dock y el indicador tampoco aparecen en capturas de pantalla normales (es

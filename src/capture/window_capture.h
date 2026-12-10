@@ -21,7 +21,7 @@ struct WindowInfo {
 // Incluye el cursor por si mismo (no hay que dibujarlo).
 class WindowCapture {
 public:
-    using Sink = std::function<bool(const uint8_t* data, size_t size)>;
+    using Sink = std::function<bool(uint8_t* data, size_t size)>;
 
     static std::vector<WindowInfo> EnumerateWindows();
 

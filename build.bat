@@ -20,9 +20,11 @@ cl /nologo /std:c++20 /utf-8 /EHsc /O2 /W3 /DUNICODE /D_UNICODE ^
    src\capture\audio_capture.cpp ^
    src\capture\display_info.cpp ^
    src\capture\window_capture.cpp ^
+   src\capture\camera_capture.cpp ^
    src\encode\ffmpeg_writer.cpp ^
    src\encode\recovery.cpp ^
    src\encode\mux.cpp ^
+   src\encode\compositor.cpp ^
    src\ui\settings.cpp ^
    src\ui\tray.cpp ^
    src\ui\indicator.cpp ^
@@ -30,8 +32,10 @@ cl /nologo /std:c++20 /utf-8 /EHsc /O2 /W3 /DUNICODE /D_UNICODE ^
    src\ui\gfx.cpp ^
    src\ui\bar.cpp ^
    src\ui\settings_panel.cpp ^
+   src\ui\source_picker.cpp ^
+   src\ui\scene_editor.cpp ^
    src\ui\thumbnails.cpp ^
-   /link /SUBSYSTEM:WINDOWS d3d11.lib dxgi.lib dxguid.lib ole32.lib user32.lib shell32.lib gdi32.lib gdiplus.lib windowsapp.lib ^
+   /link /SUBSYSTEM:WINDOWS d3d11.lib dxgi.lib dxguid.lib ole32.lib user32.lib shell32.lib gdi32.lib gdiplus.lib windowsapp.lib mfplat.lib mf.lib mfreadwrite.lib mfuuid.lib ^
    /OUT:ryu.exe
 if errorlevel 1 goto fail
 del /q *.obj 2>nul

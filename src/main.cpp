@@ -1,4 +1,5 @@
 ﻿#include "recorder.h"
+#include "capture/camera_capture.h"
 #include "capture/display_info.h"
 #include "capture/screen_capture.h"
 #include "capture/window_capture.h"
@@ -8,8 +9,10 @@
 #include "ui/gfx.h"
 #include "ui/indicator.h"
 #include "ui/region_selector.h"
+#include "ui/scene_editor.h"
 #include "ui/settings.h"
 #include "ui/settings_panel.h"
+#include "ui/source_picker.h"
 #include "ui/thumbnails.h"
 #include "ui/tray.h"
 
@@ -45,6 +48,7 @@ Indicator g_ind;
 Tray g_tray;
 Bar g_bar;
 SettingsPanel g_panel;
+SourcePicker g_sources;
 
 State g_state = State::Idle;
 bool g_qsv = false;
@@ -64,6 +68,7 @@ std::vector<DisplayInfo> g_displays;
 std::vector<SettingsPanel::Card> g_cards;
 std::vector<AudioCapture::Device> g_audioDevices;
 std::vector<AudioCapture::Device> g_micDevices;
+std::vector<CameraCapture::Device> g_cameras;
 
 std::wstring Fmt(const wchar_t* format, ...) {
     wchar_t buffer[512];
@@ -76,6 +81,7 @@ std::wstring Fmt(const wchar_t* format, ...) {
 
 void OpenPanel(bool refreshCards);
 void RefreshBar();
+void OpenSources();
 
 std::wstring AudioDeviceLabel() {
     if (g_settings.audioDevice.empty()) return L"Predeterminado del sistema";
@@ -96,6 +102,30 @@ std::wstring MicDeviceLabel() {
         if (device.id == g_settings.micDevice) return device.name;
     }
     return L"Predeterminado del sistema";
+}
+
+std::wstring CameraLabel() {
+    if (g_cameras.empty()) return L"Predeterminada";
+    if (g_settings.cameraDevice.empty()) return g_cameras.front().name;
+    for (const auto& device : g_cameras) {
+        if (device.id == g_settings.cameraDevice) return device.name;
+    }
+    return L"Predeterminada";
+}
+
+std::wstring OverlayWindowLabel() {
+    return g_settings.overlayTitle.empty() ? L"Elige una ventana" : g_settings.overlayTitle;
+}
+
+std::wstring SourceLabel() {
+    if (g_settings.windowCapture) {
+        return g_settings.windowTitle.empty() ? L"Ventana"
+                                              : L"Ventana \u00B7 " + g_settings.windowTitle;
+    }
+    for (const auto& display : g_displays) {
+        if (display.dxgiIndex == g_settings.monitor) return display.title();
+    }
+    return L"Pantalla";
 }
 
 // Menu emergente con una lista de opciones. Devuelve el indice elegido o -1.
@@ -134,6 +164,19 @@ void ToggleMic() {
     g_settings.mic = !g_settings.mic;
     SaveSettings(g_settings);
     RefreshBar();
+}
+
+void ChooseCameraDevice() {
+    g_cameras = CameraCapture::EnumerateDevices();
+    std::vector<std::wstring> items{ L"Predeterminada" };
+    for (const auto& device : g_cameras) items.push_back(device.name);
+
+    const int picked = PickFromMenu(items);
+    if (picked < 0) return;
+    g_settings.cameraDevice = picked == 0 ? std::wstring() : g_cameras[picked - 1].id;
+    g_settings.camera = true;  // elegir camara la activa
+    SaveSettings(g_settings);
+    OpenSources();
 }
 
 void ChooseAudioDevice() {
@@ -177,6 +220,29 @@ void ChooseWindow() {
     g_settings.windowCapture = true;
     SaveSettings(g_settings);
     OpenPanel(false);
+}
+
+void ChooseOverlayWindow() {
+    const std::vector<WindowInfo> windows = WindowCapture::EnumerateWindows();
+    if (windows.empty()) {
+        MessageBoxW(g_bar.Hwnd(), L"No hay ventanas abiertas que se puedan capturar.",
+                    L"Ryu Recorder", MB_ICONINFORMATION);
+        return;
+    }
+
+    std::vector<std::wstring> items;
+    for (const auto& window : windows) {
+        std::wstring label = window.title;
+        if (!window.process.empty()) label += L"  (" + window.process + L")";
+        items.push_back(std::move(label));
+    }
+
+    const int picked = PickFromMenu(items);
+    if (picked < 0 || picked >= static_cast<int>(windows.size())) return;
+    g_settings.overlayTitle = windows[picked].title;
+    g_settings.overlayWindow = true;
+    SaveSettings(g_settings);
+    OpenSources();
 }
 
 std::wstring RecordingsDir() {
@@ -271,6 +337,83 @@ void OpenPanel(bool refreshCards) {
                  g_settings.windowCapture, g_settings.windowTitle);
 }
 
+void UpdateSources() {
+    if (!g_sources.IsOpen()) return;
+    g_sources.Update(SourceLabel(), g_settings.camera, CameraLabel(),
+                     g_settings.overlayWindow, OverlayWindowLabel(),
+                     g_state == State::Recording);
+}
+
+void OpenSources() {
+    g_cameras = CameraCapture::EnumerateDevices();
+    RECT bar = g_bar.WindowRect();
+    POINT anchor = { (bar.left + bar.right) / 2, bar.bottom };
+    g_sources.Open(anchor, SourceLabel(), g_settings.camera, CameraLabel(),
+                   g_settings.overlayWindow, OverlayWindowLabel(),
+                   g_state == State::Recording);
+}
+
+RECT CaptureCanvasRect() {
+    if (g_settings.windowCapture) {
+        HWND window = FindWindowByTitle(g_settings.windowTitle);
+        RECT rect = {};
+        if (window && GetWindowRect(window, &rect) && rect.right > rect.left &&
+            rect.bottom > rect.top) {
+            return rect;
+        }
+    }
+    for (const auto& display : g_displays) {
+        if (display.dxgiIndex == g_settings.monitor) return display.rect;
+    }
+    RECT work = {};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    return work;
+}
+
+void PlaceOverlaysNow() {
+    if (g_state != State::Idle) {
+        MessageBoxW(g_bar.Hwnd(), L"Deten la grabacion para colocar las superposiciones.",
+                    L"Ryu Recorder", MB_ICONINFORMATION);
+        return;
+    }
+    if (!g_settings.camera && !g_settings.overlayWindow) {
+        MessageBoxW(g_bar.Hwnd(), L"Activa la camara o la ventana superpuesta primero.",
+                    L"Ryu Recorder", MB_ICONINFORMATION);
+        return;
+    }
+
+    OverlayPlacement camera;
+    camera.active = g_settings.camera;
+    camera.x = g_settings.cameraX;
+    camera.y = g_settings.cameraY;
+    camera.side = g_settings.cameraSide;
+
+    OverlayPlacement overlay;
+    overlay.active = g_settings.overlayWindow;
+    overlay.x = g_settings.overlayX;
+    overlay.y = g_settings.overlayY;
+    overlay.side = g_settings.overlaySide;
+
+    g_sources.Close();
+    if (!PlaceOverlays(g_bar.Hwnd(), CaptureCanvasRect(), camera, overlay)) {
+        OpenSources();
+        return;
+    }
+
+    if (camera.active) {
+        g_settings.cameraX = camera.x;
+        g_settings.cameraY = camera.y;
+        g_settings.cameraSide = camera.side;
+    }
+    if (overlay.active) {
+        g_settings.overlayX = overlay.x;
+        g_settings.overlayY = overlay.y;
+        g_settings.overlaySide = overlay.side;
+    }
+    SaveSettings(g_settings);
+    OpenSources();
+}
+
 void RefreshBar() {
     const Bar::State state = g_state == State::Idle
         ? Bar::State::Idle
@@ -301,6 +444,23 @@ void StartRecording() {
                         L"Ryu Recorder", MB_ICONINFORMATION);
             return;
         }
+    }
+
+    HWND overlayHwnd = nullptr;
+    if (g_settings.overlayWindow) {
+        overlayHwnd = FindWindowByTitle(g_settings.overlayTitle);
+        if (!overlayHwnd) {
+            MessageBoxW(g_bar.Hwnd(),
+                        L"No encuentro la ventana superpuesta.\n"
+                        L"Se grabara sin ella.",
+                        L"Ryu Recorder", MB_ICONINFORMATION);
+        }
+    }
+    if (g_settings.camera && CameraCapture::EnumerateDevices().empty()) {
+        MessageBoxW(g_bar.Hwnd(),
+                    L"No hay ninguna camara conectada.\n"
+                    L"Se grabara sin camara.",
+                    L"Ryu Recorder", MB_ICONINFORMATION);
     }
 
     g_output = MakeOutputPath();
@@ -346,6 +506,16 @@ void StartRecording() {
     config.micDevice = g_settings.micDevice;
     config.useWindow = window != nullptr;
     config.window = window;
+    config.camera = g_settings.camera;
+    config.cameraDevice = g_settings.cameraDevice;
+    config.cameraX = g_settings.cameraX;
+    config.cameraY = g_settings.cameraY;
+    config.cameraSide = g_settings.cameraSide;
+    config.overlayWindow = g_settings.overlayWindow;
+    config.overlayHwnd = overlayHwnd;
+    config.overlayX = g_settings.overlayX;
+    config.overlayY = g_settings.overlayY;
+    config.overlaySide = g_settings.overlaySide;
     config.regionX = g_settings.regionX;
     config.regionY = g_settings.regionY;
     config.regionW = g_settings.regionW;
@@ -363,6 +533,7 @@ void StartRecording() {
     g_activeMs = 0;
     g_lastTick = GetTickCount64();
     g_panel.Close();
+    g_sources.Close();
     KillTimer(g_host, TIMER_HIDE_IND);
     SetTimer(g_host, TIMER_TICK, 250, nullptr);
 
@@ -377,6 +548,7 @@ void StartRecording() {
     }
 
     RefreshBar();
+    if (!g_recorder.OverlayWarning().empty()) g_bar.SetHint(L"Sin superposicion");
     BeepAsync(900, 70);
 }
 
@@ -762,6 +934,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         UpdatePanel();
     };
     panelActions.onWindow = [] { ChooseWindow(); };
+    panelActions.onAdvanced = [] {
+        g_panel.Close();
+        OpenSources();
+    };
     panelActions.onFolder = [] {
         const std::wstring chosen = PickFolder(g_bar.Hwnd(), RecordingsDir());
         if (chosen.empty()) return;
@@ -772,6 +948,23 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     };
 
     g_panel.Create(instance, panelActions);
+
+    SourcePicker::Actions sourceActions;
+    sourceActions.onCameraToggle = [] {
+        g_settings.camera = !g_settings.camera;
+        SaveSettings(g_settings);
+        UpdateSources();
+    };
+    sourceActions.onCameraDevice = [] { ChooseCameraDevice(); };
+    sourceActions.onWindowToggle = [] {
+        g_settings.overlayWindow = !g_settings.overlayWindow;
+        SaveSettings(g_settings);
+        UpdateSources();
+    };
+    sourceActions.onWindowPick = [] { ChooseOverlayWindow(); };
+    sourceActions.onPlace = [] { PlaceOverlaysNow(); };
+    g_sources.Create(instance, sourceActions);
+
     g_ind.Create(instance);
     g_tray.Create(g_host, WM_APP_TRAY);
 
@@ -794,6 +987,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     UnregisterHotKey(g_host, HOTKEY_RECORD);
     UnregisterHotKey(g_host, HOTKEY_PAUSE);
     g_ind.Destroy();
+    g_sources.Destroy();
     g_panel.Destroy();
     g_bar.Destroy();
     g_tray.Destroy();

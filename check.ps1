@@ -61,7 +61,16 @@ function Start-App {
     Get-Process ryu, ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Milliseconds 400
     $app = Start-Process -FilePath $exe -PassThru
-    Start-Sleep -Seconds 3
+    # El primer arranque prueba QSV y puede tardar: se espera al dock, no un
+    # tiempo fijo, o el primer atajo se pierde.
+    $deadline = (Get-Date).AddSeconds(15)
+    while ((Get-Date) -lt $deadline) {
+        if ([RyuCheck]::FindWindowW('RyuBarWnd', [NullString]::Value) -ne [IntPtr]::Zero) {
+            break
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    Start-Sleep -Milliseconds 500
     return $app
 }
 

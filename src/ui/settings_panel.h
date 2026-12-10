@@ -33,6 +33,7 @@ public:
         std::function<void()> onMic;
         std::function<void(int)> onSource;
         std::function<void()> onWindow;
+        std::function<void()> onAdvanced;
     };
 
     bool Create(HINSTANCE instance, const Actions& actions);
@@ -48,7 +49,7 @@ public:
     HWND Hwnd() const { return hwnd_; }
 
 private:
-    enum class Target { None, Card, Fps, Quality, Indicator, Refresh, Folder, Audio, Mic, Source, Window };
+    enum class Target { None, Card, Fps, Quality, Indicator, Refresh, Folder, Audio, Mic, Source, Window, Advanced };
 
     struct Hit {
         Target target = Target::None;
@@ -87,6 +88,7 @@ private:
     RECT audioRect_ = {};
     RECT micRect_ = {};
     RECT windowRect_ = {};
+    RECT advancedRect_ = {};
 
     gfx::Surface surface_;
     Gdiplus::FontFamily* family_ = nullptr;

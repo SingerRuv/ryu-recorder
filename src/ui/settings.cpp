@@ -1,6 +1,8 @@
 #include "settings.h"
 
 #include <windows.h>
+#include <cstdio>
+#include <cstdlib>
 
 std::wstring ExeDir() {
     wchar_t path[MAX_PATH];
@@ -41,6 +43,14 @@ static std::wstring ReadString(const wchar_t* key) {
     return buffer;
 }
 
+static float ReadFloat(const wchar_t* key, float fallback) {
+    wchar_t buffer[64] = {};
+    GetPrivateProfileStringW(L"ryu", key, L"", buffer, 64, SettingsPath().c_str());
+    wchar_t* end = nullptr;
+    const float value = wcstof(buffer, &end);
+    return end == buffer ? fallback : value;
+}
+
 Settings LoadSettings() {
     Settings s;
     s.monitor = ReadInt(L"monitor", 0);
@@ -51,6 +61,25 @@ Settings LoadSettings() {
     s.micDevice = ReadString(L"micDevice");
     s.windowCapture = ReadInt(L"windowCapture", 0) != 0;
     s.windowTitle = ReadString(L"windowTitle");
+    s.camera = ReadInt(L"camera", 0) != 0;
+    s.cameraDevice = ReadString(L"cameraDevice");
+    s.cameraX = ReadFloat(L"cameraX", 0.72f);
+    s.cameraY = ReadFloat(L"cameraY", 0.70f);
+    s.cameraSide = ReadFloat(L"cameraSide", 0.25f);
+    s.overlayWindow = ReadInt(L"overlayWindow", 0) != 0;
+    s.overlayTitle = ReadString(L"overlayTitle");
+    s.overlayX = ReadFloat(L"overlayX", 0.03f);
+    s.overlayY = ReadFloat(L"overlayY", 0.70f);
+    s.overlaySide = ReadFloat(L"overlaySide", 0.25f);
+    auto clamp = [](float value, float minValue, float maxValue) {
+        return value < minValue ? minValue : (value > maxValue ? maxValue : value);
+    };
+    s.cameraX = clamp(s.cameraX, 0.0f, 1.0f);
+    s.cameraY = clamp(s.cameraY, 0.0f, 1.0f);
+    s.cameraSide = clamp(s.cameraSide, 0.08f, 1.0f);
+    s.overlayX = clamp(s.overlayX, 0.0f, 1.0f);
+    s.overlayY = clamp(s.overlayY, 0.0f, 1.0f);
+    s.overlaySide = clamp(s.overlaySide, 0.08f, 1.0f);
     s.fps = ReadInt(L"fps", 30);
     s.quality = ReadInt(L"quality", 1);
     s.cursor = ReadInt(L"cursor", 1) != 0;
@@ -81,6 +110,11 @@ void SaveSettings(const Settings& s) {
         data += L'\0';
     };
     auto addInt = [&](const wchar_t* key, int value) { add(key, std::to_wstring(value)); };
+    auto addFloat = [&](const wchar_t* key, float value) {
+        wchar_t buffer[32];
+        swprintf_s(buffer, L"%.4f", value);
+        add(key, buffer);
+    };
 
     addInt(L"monitor", s.monitor);
     add(L"monitorDevice", s.monitorDevice);
@@ -90,6 +124,16 @@ void SaveSettings(const Settings& s) {
     add(L"micDevice", s.micDevice);
     addInt(L"windowCapture", s.windowCapture ? 1 : 0);
     add(L"windowTitle", s.windowTitle);
+    addInt(L"camera", s.camera ? 1 : 0);
+    add(L"cameraDevice", s.cameraDevice);
+    addFloat(L"cameraX", s.cameraX);
+    addFloat(L"cameraY", s.cameraY);
+    addFloat(L"cameraSide", s.cameraSide);
+    addInt(L"overlayWindow", s.overlayWindow ? 1 : 0);
+    add(L"overlayTitle", s.overlayTitle);
+    addFloat(L"overlayX", s.overlayX);
+    addFloat(L"overlayY", s.overlayY);
+    addFloat(L"overlaySide", s.overlaySide);
     addInt(L"fps", s.fps);
     addInt(L"quality", s.quality);
     addInt(L"cursor", s.cursor ? 1 : 0);

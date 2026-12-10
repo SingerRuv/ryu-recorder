@@ -219,6 +219,9 @@ void SettingsPanel::Rebuild() {
     micRect_ = { 112, y, width_ - kPadding, y + 28 };
     y += 38;
 
+    advancedRect_ = { kPadding, y, width_ - kPadding, y + 30 };
+    y += 40;
+
     height_ = y + 10;
     refreshRect_ = { width_ - kPadding - 92, 12, width_ - kPadding, 38 };
 
@@ -328,6 +331,14 @@ void SettingsPanel::Paint() {
                    RectF(micBox.X + 12, micBox.Y, micBox.Width - 24, micBox.Height),
                    *fontSmall_, gfx::Hex(0xC8CDD6), StringAlignmentNear);
 
+    const RectF advanced(static_cast<float>(advancedRect_.left),
+                         static_cast<float>(advancedRect_.top),
+                         static_cast<float>(advancedRect_.right - advancedRect_.left),
+                         static_cast<float>(advancedRect_.bottom - advancedRect_.top));
+    gfx::FillRound(g, advanced, 10.0f, gfx::Hex(kPillBg));
+    gfx::DrawLabel(g, L"Modo avanzado\u2026", advanced, *font_, gfx::Hex(0xC8CDD6),
+                   StringAlignmentCenter);
+
     surface_.Push(hwnd_);
 }
 
@@ -356,6 +367,7 @@ SettingsPanel::Hit SettingsPanel::HitTest(POINT point) const {
     if (inside(folderRect_)) return { Target::Folder, 0 };
     if (inside(audioRect_)) return { Target::Audio, 0 };
     if (inside(micRect_)) return { Target::Mic, 0 };
+    if (inside(advancedRect_)) return { Target::Advanced, 0 };
     return {};
 }
 
@@ -405,6 +417,9 @@ LRESULT CALLBACK SettingsPanel::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, L
             break;
         case Target::Window:
             if (self->actions_.onWindow) self->actions_.onWindow();
+            break;
+        case Target::Advanced:
+            if (self->actions_.onAdvanced) self->actions_.onAdvanced();
             break;
         default:
             break;

@@ -363,7 +363,7 @@ void ScreenCapture::Run(std::atomic<bool>& running, std::atomic<bool>& paused, i
                            originY_ + regionY_),
                 outWidth_, outHeight_);
             previousCursorValid = true;
-            ok = sink(static_cast<const uint8_t*>(cursorBits), frameBytes);
+            ok = sink(static_cast<uint8_t*>(cursorBits), frameBytes);
         }
         if (!ok) break;
         ++emitted;

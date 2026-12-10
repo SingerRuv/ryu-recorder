@@ -12,7 +12,7 @@
 // Captura del escritorio por DXGI Desktop Duplication (GPU).
 class ScreenCapture {
 public:
-    using Sink = std::function<bool(const uint8_t* data, size_t size)>;
+    using Sink = std::function<bool(uint8_t* data, size_t size)>;
 
     static void EnumerateMonitorRects(std::vector<RECT>& rects);
 

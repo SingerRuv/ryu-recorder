@@ -10,6 +10,20 @@ struct Settings {
     std::wstring micDevice;
     bool windowCapture = false;   // false = pantalla, true = ventana
     std::wstring windowTitle;     // ultima ventana elegida
+
+    // Superposiciones (maximo una camara y una ventana). Posicion y lado en
+    // fracciones del lienzo.
+    bool camera = false;
+    std::wstring cameraDevice;
+    float cameraX = 0.72f;
+    float cameraY = 0.70f;
+    float cameraSide = 0.25f;
+    bool overlayWindow = false;
+    std::wstring overlayTitle;
+    float overlayX = 0.03f;
+    float overlayY = 0.70f;
+    float overlaySide = 0.25f;
+
     int fps = 30;
     int quality = 1;      // 0 = baja, 1 = media, 2 = alta
     bool cursor = true;
