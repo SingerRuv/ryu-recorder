@@ -1,0 +1,16 @@
+# Compilados
+*.exe
+*.obj
+*.pdb
+*.ilk
+
+# Grabaciones y ficheros temporales
+Grabaciones/
+*.mp4
+*.part.*
+
+# Log de ffmpeg
+ryu_ffmpeg.log
+
+# Configuracion y ajustes locales
+RyuRecorder.ini
